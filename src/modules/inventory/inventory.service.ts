@@ -902,7 +902,7 @@ const queryInventoryItems = async (
   page: number
 ): Promise<{
   items: (InventoryItem & {
-    product: Pick<Product, "id" | "sku" | "name">;
+    product: Pick<Product, "id" | "sku" | "name" | "basePrice">;
     location: Pick<Location, "id" | "name">;
   })[];
   totalResults: number;
@@ -928,7 +928,9 @@ const queryInventoryItems = async (
       prisma.inventoryItem.findMany({
         where: filter, // Pass original filter to Prisma
         include: {
-          product: { select: { id: true, sku: true, name: true } },
+          product: {
+            select: { id: true, sku: true, name: true, basePrice: true },
+          },
           location: { select: { id: true, name: true } },
         },
         orderBy,
@@ -941,13 +943,13 @@ const queryInventoryItems = async (
       `Inventory item query successful, found ${items.length} of ${totalResults}`,
       logContext
     );
-    return {
-      items: items as (InventoryItem & {
-        product: Pick<Product, "id" | "sku" | "name">;
-        location: Pick<Location, "id" | "name">;
-      })[],
-      totalResults,
-    };
+      return {
+        items: items as (InventoryItem & {
+          product: Pick<Product, "id" | "sku" | "name" | "basePrice">;
+          location: Pick<Location, "id" | "name">;
+        })[],
+        totalResults,
+      };
   } catch (error: any) {
     logContext.error = error;
     logger.error(`Error querying inventory items`, logContext);
@@ -964,7 +966,7 @@ const getInventoryItemById = async (
   tenantId: string
 ): Promise<
   | (InventoryItem & {
-      product: Pick<Product, "id" | "sku" | "name">;
+      product: Pick<Product, "id" | "sku" | "name" | "basePrice">;
       location: Pick<Location, "id" | "name">;
     })
   | null
@@ -978,7 +980,9 @@ const getInventoryItemById = async (
     const item = await prisma.inventoryItem.findFirst({
       where: { id: inventoryItemId, tenantId },
       include: {
-        product: { select: { id: true, sku: true, name: true } },
+        product: {
+          select: { id: true, sku: true, name: true, basePrice: true },
+        },
         location: { select: { id: true, name: true } },
       },
     });
@@ -987,10 +991,10 @@ const getInventoryItemById = async (
       return null;
     }
     logger.debug(`Inventory item found successfully`, logContext);
-    return item as InventoryItem & {
-      product: Pick<Product, "id" | "sku" | "name">;
-      location: Pick<Location, "id" | "name">;
-    };
+      return item as InventoryItem & {
+        product: Pick<Product, "id" | "sku" | "name" | "basePrice">;
+        location: Pick<Location, "id" | "name">;
+      };
   } catch (error: any) {
     logContext.error = error;
     logger.error(`Error fetching inventory item by ID`, logContext);

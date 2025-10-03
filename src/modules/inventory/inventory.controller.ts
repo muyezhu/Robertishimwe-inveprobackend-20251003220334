@@ -8,6 +8,42 @@ import pick from '@/utils/pick'; // Utility for filtering/pagination query param
 import { getTenantIdFromRequest } from '@/middleware/tenant.middleware'; // Helper to get tenantId
 import { Prisma, TransferStatus } from '@prisma/client'; // Import Prisma types and enums
 
+type ProductWithBasePrice = { basePrice: Prisma.Decimal | null | undefined };
+type InventoryItemWithProduct<TProduct extends ProductWithBasePrice> = {
+    product: TProduct;
+};
+
+const formatProductPrice = (
+    basePrice: Prisma.Decimal | null | undefined
+): number | null => {
+    if (basePrice === null || basePrice === undefined) {
+        return null;
+    }
+
+    const parsedPrice = Number(basePrice.toString());
+    return Number.isNaN(parsedPrice) ? null : parsedPrice;
+};
+
+const formatInventoryItemProduct = <
+    TProduct extends ProductWithBasePrice,
+    TItem extends InventoryItemWithProduct<TProduct>
+>(
+    item: TItem
+): Omit<TItem, 'product'> & {
+    product: Omit<TProduct, 'basePrice'> & { price: number | null };
+} => {
+    const { product, ...itemRest } = item;
+    const { basePrice, ...productRest } = product;
+
+    return {
+        ...(itemRest as Omit<TItem, 'product'>),
+        product: {
+            ...(productRest as Omit<TProduct, 'basePrice'>),
+            price: formatProductPrice(basePrice),
+        },
+    };
+};
+
 // --- Adjustment Controllers ---
 
 const createAdjustment = catchAsync(async (req: Request, res: Response) => {
@@ -248,8 +284,10 @@ const getInventoryItems = catchAsync(async (req: Request, res: Response) => {
 
     // Call service
     const result = await inventoryService.queryInventoryItems(filter, orderBy, limit, page);
+    const formattedResults = result.items.map(item => formatInventoryItemProduct(item));
+
     res.status(httpStatus.OK).send({
-        results: result.items,
+        results: formattedResults,
         page: page, limit: limit, totalPages: Math.ceil(result.totalResults / limit), totalResults: result.totalResults,
     });
 });
@@ -258,7 +296,9 @@ const getInventoryItem = catchAsync(async (req: Request, res: Response) => {
      const tenantId = getTenantIdFromRequest(req);
      const item = await inventoryService.getInventoryItemById(req.params.itemId, tenantId);
      if (!item) { throw new ApiError(httpStatus.NOT_FOUND, 'Inventory item record not found'); }
-     res.status(httpStatus.OK).send(item);
+     const formattedItem = formatInventoryItemProduct(item);
+
+     res.status(httpStatus.OK).send(formattedItem);
 });
 
 
